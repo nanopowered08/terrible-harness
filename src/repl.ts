@@ -20,19 +20,22 @@ import { getTools, getToolOrigins } from "./tools/index.js";
 import { closeMcpClients } from "./tools/mcp.js";
 import { runEdit, type EditHost } from "./edit.js";
 import { createInterrupt, isAbortError } from "./Guards.js";
-import {
-  maybeSummarize,
-  resolveSystemPrompt,
-  resolveUserPrompt,
-  GLOBAL_SYSTEM_FILE
-} from "./Summarize.js";
+import { maybeSummarize } from "./Summarize.js";
+import { resolveSystemPrompt, resolveUserPrompt, GLOBAL_SYSTEM_FILE } from "./prompt.js";
 
 export async function startRepl(config: AskGptConfig): Promise<void> {
   const context = loadContext();
   const interrupt = createInterrupt();
 
   let preferGlobal = false;
-  let systemPrompt = resolveSystemPrompt(loadSystemPrompt(), preferGlobal);
+  let systemPrompt = "";
+  // Re-read .system.txt and rebuild the full prompt. Returns the user's own instructions (or null).
+  const reloadPrompt = (): string | null => {
+    const user = loadSystemPrompt();
+    systemPrompt = resolveSystemPrompt(user, preferGlobal);
+    return resolveUserPrompt(user, preferGlobal);
+  };
+  const userPromptAtStart = reloadPrompt();
   let thinkingVisible = config.thinking?.defaultVisible ?? false;
   let shouldExit = false;
 
@@ -61,7 +64,7 @@ export async function startRepl(config: AskGptConfig): Promise<void> {
   console.log(
     chalk.gray(
       `System Prompt:  ${
-        resolveUserPrompt(loadSystemPrompt(), preferGlobal) ? chalk.green(`loaded from ${promptSource}`) : chalk.dim(`none (${SYSTEM_FILE})`)
+        userPromptAtStart ? chalk.green(`loaded from ${promptSource}`) : chalk.dim(`none (${SYSTEM_FILE})`)
       }`
     )
   );
@@ -127,10 +130,7 @@ export async function startRepl(config: AskGptConfig): Promise<void> {
       await printToolSummary();
     },
     getPreferGlobal: () => preferGlobal,
-    reloadSystemPrompt: () => {
-      systemPrompt = resolveSystemPrompt(loadSystemPrompt(), preferGlobal);
-      return resolveUserPrompt(loadSystemPrompt(), preferGlobal);
-    }
+    reloadSystemPrompt: reloadPrompt
   };
 
   const handleSlashCommand = async (cmd: string): Promise<boolean> => {
@@ -150,7 +150,7 @@ export async function startRepl(config: AskGptConfig): Promise<void> {
 
     if (trimmed === "/system global" || trimmed === "/system local") {
       preferGlobal = trimmed === "/system global";
-      systemPrompt = resolveSystemPrompt(loadSystemPrompt(), preferGlobal);
+      reloadPrompt();
 
       console.log(
         chalk.green(
@@ -163,9 +163,7 @@ export async function startRepl(config: AskGptConfig): Promise<void> {
     }
 
     if (trimmed === "/system") {
-      systemPrompt = resolveSystemPrompt(loadSystemPrompt(), preferGlobal);
-
-      const userPrompt = resolveUserPrompt(loadSystemPrompt(), preferGlobal);
+      const userPrompt = reloadPrompt();
 
       if (userPrompt) {
         console.log(chalk.cyan(`\nCurrent System Prompt (${SYSTEM_FILE}):\n`));

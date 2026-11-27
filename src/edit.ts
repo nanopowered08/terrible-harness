@@ -30,7 +30,7 @@ import {
   runConfigWizard
 } from "./config.js";
 import { SYSTEM_FILE } from "./context.js";
-import { GLOBAL_SYSTEM_FILE } from "./Summarize.js";
+import { GLOBAL_SYSTEM_FILE } from "./prompt.js";
 
 /** What /edit needs from the REPL. */
 export interface EditHost {

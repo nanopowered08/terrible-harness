@@ -7,7 +7,8 @@ import {
   saveContext,
   loadSystemPrompt,
 } from "../context.js";
-import { maybeSummarize, resolveSystemPrompt } from "../Summarize.js";
+import { maybeSummarize } from "../Summarize.js";
+import { resolveSystemPrompt } from "../prompt.js";
 import chalk from "chalk";
 import { ReasoningManager } from "../reasoning.js";
 import { streamChatResponse } from "../providers/ai-sdk.js";
